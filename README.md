@@ -60,7 +60,7 @@ python src/train.py           # -> split, predictions, results/price_metrics.jso
 python src/flag_eval.py       # -> results/flag_metrics.json, results/flagged_test_listings.csv
 python src/analyze.py         # -> results/error_breakdown.csv, docs/data/results.js
 python src/snapshot_check.py  # -> results/snapshot_check.json
-python -m pytest tests        # 19 tests
+python -m pytest tests        # 20 tests
 ```
 
 All randomness is seeded (`SEED = 42` for the split and models, `default_rng(0)` for the injections), so the
@@ -92,6 +92,7 @@ Run `train.py` and `flag_eval.py` first: they create the trained model (`models/
 
 ```bash
 python src/flag_tool.py examples/listing.json
+python src/flag_tool.py examples/hotel_ivy.json   # real hotel listing: flagged, but low confidence
 ```
 
 Required fields: `price`, `neighbourhood`, `room_type`, `accommodates`, `bedrooms` and `bathrooms_text`.
@@ -100,7 +101,7 @@ Optional fields: `property_type`, `latitude`, `longitude`, `beds`, `amenities` (
 
 The tool handles bad input in three ways:
 - **Rejected:** invalid input, such as missing fields, wrong types, impossible values or stays of 28+ nights, is rejected with every problem listed.
-- **Low confidence:** inputs outside the training data, such as very large homes, locations outside Boston or hotel rooms, are scored but marked
+- **Low confidence:** inputs outside the training data, such as very large homes, locations outside Boston or hotel rooms (also when listed as a "Private room" in a hotel), are scored but marked
   `"confidence": "low"`, with warnings.
 - **Defaults:** missing optional fields are filled with training-set defaults, and a warning is shown.
 

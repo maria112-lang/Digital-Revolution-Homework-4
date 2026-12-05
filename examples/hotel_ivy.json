@@ -1,0 +1,19 @@
+{
+  "price": 499,
+  "neighbourhood": "Downtown",
+  "room_type": "Private room",
+  "property_type": "Room in hotel",
+  "accommodates": 2,
+  "bedrooms": 1,
+  "bathrooms_text": "1 private bath",
+  "latitude": 42.34997,
+  "longitude": -71.06644,
+  "host_is_superhost": false,
+  "quote_month": 9,
+  "quote_nights": 1,
+  "amenities": ["Conditioner", "Hair dryer", "Hot water", "Room-darkening shades", "Air conditioning", "TV",
+                "Elevator", "Wifi", "Shower gel", "Essentials", "Bed linens", "Heating", "Smoke alarm",
+                "Host greets you", "Shampoo", "Luggage dropoff allowed", "Hangers"],
+  "review_scores": {"rating": 4.32, "accuracy": 4.47, "cleanliness": 4.73, "checkin": 4.59,
+                    "communication": 4.53, "location": 4.78}
+}

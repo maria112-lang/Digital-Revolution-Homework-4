@@ -157,6 +157,12 @@ def to_features(listing: dict, warnings: list) -> pd.DataFrame:
         warnings.append("coordinates are outside Boston; the model only covers Boston listings")
     if listing["room_type"] in ("Hotel room", "Shared room"):
         warnings.append(f"few '{listing['room_type']}' listings in training; expect large errors")
+    elif "hotel" in str(row["property_type"]).lower():
+        # Hotel rooms are often listed as "Private room" with property type
+        # "Room in hotel". The model under-prices them (it flags ~21% of hotel
+        # rooms in the test set vs ~12% overall), so treat them as unreliable.
+        warnings.append(f"property type {row['property_type']!r} is a hotel; the model under-prices hotels, "
+                        "expect large errors")
     return pd.DataFrame([row])[c["features"]]
 
 

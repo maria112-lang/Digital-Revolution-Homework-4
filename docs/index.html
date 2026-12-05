@@ -218,6 +218,15 @@ hotel, and the data has no feature that captures luxury.</p>
   <li><strong>Neighbourhoods:</strong> errors range from 13% (Charlestown) to 31% (Back Bay, Roslindale).</li>
   <li>Most of these groups have fewer than 25 test listings, so their exact error rates are rough.</li>
 </ul>
+<div class="callout"><strong>A real example: Hotel Ivy Boston Common.</strong> I checked a Downtown hotel listing found on
+Airbnb ("Hotel Ivy Boston Common, Double room"), which the model had never seen. The tool estimated a fair price of $264
+and flagged its $499 nightly price as 89% too high. But $499 is normal for a Boston hotel room: the 168 hotel-room
+listings in the data have a median price of $489, and the 15 in Downtown $525. The model under-prices hotels across the
+board, flagging 21% of the hotel rooms in the test set against about 12% of all listings. This listing also exposed a gap in the tool:
+it is listed as a "Private room" with the property type "Room in hotel", so the hotel warning (which checked only the room type)
+didn't fire, and the flag came back with normal confidence. The tool now warns and marks the result low-confidence
+whenever the property type is a hotel (<code>examples/hotel_ivy.json</code>, with a test that covers it).</div>
+
 <figure>
   <div class="chart-title">What the model relies on</div>
   <div class="chart-sub">Share of LightGBM's total split gain, top 12 features.</div>
@@ -232,11 +241,11 @@ hotel, and the data has no feature that captures luxury.</p>
   NaN and true/false), negative or implausible prices, impossible guest/bedroom counts, unknown room types, unreadable
   bathroom text, and minimum stays of 28+ nights (outside the model's scope).</li>
   <li><strong>Scored, but with low confidence and a warning:</strong> homes larger than 99% of the training data, coordinates
-  outside Boston, hotel or shared rooms, and neighbourhoods or property types the model hasn't seen.</li>
+  outside Boston, hotel or shared rooms (including hotels listed as "private rooms"), and neighbourhoods or property types the model hasn't seen.</li>
   <li><strong>Filled in, with a warning:</strong> missing optional fields such as amenities and reviews get the same defaults used in
   training, and invalid optional values (e.g. a rating of 11 out of 5) are ignored.</li>
 </ul>
-<p>19 automated tests (<code>tests/test_flag_tool.py</code>) cover these cases. Example:</p>
+<p>20 automated tests (<code>tests/test_flag_tool.py</code>) cover these cases. Example:</p>
 <pre><code>$ python src/flag_tool.py examples/listing.json
 { "price": 495.0, "fair_price": 158.86, "pct_above_fair": 211.6,
   "flag_threshold_pct": 53.8, "flagged": true, "confidence": "normal", "warnings": [] }</code></pre>

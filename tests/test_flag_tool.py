@@ -73,6 +73,14 @@ def test_out_of_range_inputs_warn_and_lower_confidence(change, warning):
         assert r["confidence"] == "low"
 
 
+def test_hotel_listed_as_private_room_gets_low_confidence():
+    # Real case: Hotel Ivy Boston Common is listed as a "Private room" with
+    # property type "Room in hotel"; it was flagged with normal confidence.
+    r = flag_listing({**GOOD, "room_type": "Private room", "property_type": "Room in hotel"})
+    assert r["confidence"] == "low"
+    assert any("hotel" in w for w in r["warnings"])
+
+
 def test_bad_optional_values_are_ignored_with_warning():
     r = flag_listing({**GOOD, "beds": "two", "review_scores": {"rating": 11}})
     assert any("'beds'" in w for w in r["warnings"])
