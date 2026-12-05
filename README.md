@@ -39,10 +39,13 @@ src/flag_eval.py           flag thresholds + injected-overpricing evaluation
 src/analyze.py             failure analysis, feature importance, webpage data
 src/snapshot_check.py      June vs Sept price changes (why they are not used as labels)
 src/flag_tool.py           check one listing (with input validation)
+src/export_web.py          export the model + listing lookup for the in-browser tool
 tests/test_flag_tool.py    tests for input handling
+tests/test_consistency.py  tool gives the same prices as the evaluated model
+tests/check_web.js         browser tool gives the same results as the Python tool
 examples/listing.json      example input for the tool
 results/                   metrics and tables (CSV / JSON)
-docs/                      the webpage (index.html + data/results.js)
+docs/                      the webpage (index.html, tool.js, data/results.js, model.js, lookup.js)
 ```
 
 ## Reproduce the numbers and figures
@@ -60,7 +63,9 @@ python src/train.py           # -> split, predictions, results/price_metrics.jso
 python src/flag_eval.py       # -> results/flag_metrics.json, results/flagged_test_listings.csv
 python src/analyze.py         # -> results/error_breakdown.csv, docs/data/results.js
 python src/snapshot_check.py  # -> results/snapshot_check.json
-python -m pytest tests        # 20 tests
+python src/export_web.py      # -> docs/data/model.js, lookup.js (the in-browser tool)
+python -m pytest tests        # 21 tests
+node tests/check_web.js       # browser tool == Python tool on all 4,368 listings
 ```
 
 All randomness is seeded (`SEED = 42` for the split and models, `default_rng(0)` for the injections), so the
@@ -86,7 +91,15 @@ re-running the scripts, open `docs/index.html` in a browser to see the regenerat
 - There is no real "overpriced" label, so a random 20% of test listings get their price inflated by ×1.2, ×1.5, ×2 or ×3. We then
   measure PR-AUC, ROC-AUC, precision, recall and the false-flag rate (mean of 50 repeats).
 
-## Check a single listing
+## Try it in the browser
+
+The webpage has a **Try the tool** section. Paste a link to a Boston Airbnb listing (or click an example) and the form fills
+in automatically, if the listing is in the September 2026 Inside Airbnb data. Otherwise, fill in the details by hand.
+Airbnb doesn't let other websites read its pages, so links are matched against the data, not fetched. The model runs entirely in
+the browser (`docs/tool.js` evaluates the exported LightGBM trees), and `tests/check_web.js` checks that it gives the same
+result as the Python tool for all 4,368 listings. A specific listing can be shared as `index.html#try=<listing id>`.
+
+## Check a single listing (command line)
 
 Run `train.py` and `flag_eval.py` first: they create the trained model (`models/`, not committed) and the flag threshold.
 

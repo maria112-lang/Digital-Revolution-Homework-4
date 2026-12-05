@@ -66,6 +66,33 @@
   code { font-size: 0.88em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
   pre { background: var(--surface-2); padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
   pre code { background: none; padding: 0; }
+  .try { background: var(--surface-2); border-radius: 14px; padding: 22px 22px 18px; margin: 8px 0 12px; }
+  .try h2 { border: 0; margin: 0 0 4px; padding: 0; }
+  .try .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 6px; }
+  .try input, .try select { font: inherit; font-size: 0.95rem; padding: 7px 9px; border: 1px solid var(--border);
+         border-radius: 7px; background: var(--surface-1); color: var(--text-primary); min-width: 0; }
+  .try input[type=checkbox] { padding: 0; min-width: auto; }
+  .try .link { flex: 1 1 320px; }
+  .btn { font: inherit; font-size: 0.95rem; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--accent);
+         background: var(--accent); color: #fff; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--accent); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; font-size: 0.85rem; align-items: center; color: var(--text-secondary); }
+  .chips button { font: inherit; font-size: 0.85rem; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border);
+         background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+  .status { font-size: 0.9rem; margin: 8px 0 4px; min-height: 1.4em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; margin-top: 10px; }
+  .grid label { display: flex; flex-direction: column; font-size: 0.82rem; color: var(--text-secondary); gap: 3px; }
+  .amen { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; margin-top: 6px; }
+  .amen label { display: flex; gap: 5px; align-items: center; }
+  .try details { margin-top: 12px; }
+  .result { margin-top: 16px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: none; }
+  .verdict { font-size: 1.25rem; font-weight: 700; }
+  .nums { display: flex; gap: 26px; flex-wrap: wrap; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+  .nums div span { display: block; font-size: 0.8rem; color: var(--text-secondary); }
+  .nums div b { font-size: 1.3rem; }
+  .badge { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+           border: 1px solid var(--border); margin-left: 8px; vertical-align: 2px; }
+  .result ul { margin: 6px 0 0; padding-left: 20px; font-size: 0.88rem; color: var(--text-secondary); }
   footer { margin-top: 64px; font-size: 0.85rem; color: var(--text-secondary); border-top: 1px solid var(--border); padding-top: 16px; }
 </style>
 </head>
@@ -83,6 +110,54 @@ listing's features and flags listings priced well above it.</p>
   <div class="tile"><b>87%</b><span>of listings priced at double their fair price are caught</span></div>
   <div class="tile"><b>25%</b><span>of listings only 20% overpriced are caught: small overpricing hides in normal price noise</span></div>
 </div>
+
+<section class="try" id="try">
+  <h2>Try the tool</h2>
+  <p class="muted" style="margin:0">Paste a link to a Boston Airbnb listing, or fill in the details by hand. Everything runs in your browser, nothing is sent anywhere.</p>
+  <div class="row">
+    <input class="link" id="t-link" type="text" placeholder="https://www.airbnb.com/rooms/…" aria-label="Airbnb listing link">
+    <button class="btn" id="t-fill">Fill from link</button>
+  </div>
+  <div class="chips">Examples:
+    <button data-id="53631121">Fairly priced 2BR, Dorchester</button>
+    <button data-id="1730976773725208353">Overpriced private room, South Boston</button>
+    <button data-id="1685621981563144939">Hotel Ivy (model weakness)</button>
+  </div>
+  <div class="status" id="t-status"></div>
+
+  <form id="t-form" autocomplete="off">
+    <div class="grid">
+      <label>Price per night ($) *<input id="f-price" type="number" min="1" step="any" required></label>
+      <label>Neighbourhood *<select id="f-nb" required></select></label>
+      <label>Room type *<select id="f-room" required></select></label>
+      <label>Property type<select id="f-prop"></select></label>
+      <label>Guests *<input id="f-guests" type="number" min="1" step="1" required></label>
+      <label>Bedrooms *<input id="f-bed" type="number" min="0" step="1" required></label>
+      <label>Bathrooms *<input id="f-bath" type="number" min="0" step="0.5" required></label>
+      <label style="justify-content:flex-end"><span><input id="f-shared" type="checkbox"> Shared bathroom</span></label>
+    </div>
+    <details>
+      <summary>Optional details (make the estimate more accurate)</summary>
+      <div class="grid">
+        <label>Check-in date<input id="f-in" type="date"></label>
+        <label>Check-out date<input id="f-out" type="date"></label>
+        <label>Overall rating (0–5)<input id="f-rating" type="number" min="0" max="5" step="0.01"></label>
+        <label>Location rating (0–5)<input id="f-loc" type="number" min="0" max="5" step="0.01"></label>
+        <label>Total number of amenities<input id="f-namen" type="number" min="0" step="1"></label>
+      </div>
+      <div class="amen" id="f-amen"></div>
+    </details>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" type="submit">Check price</button>
+      <button class="btn ghost" type="button" id="t-clear">Clear</button>
+    </div>
+  </form>
+  <div class="status muted" id="t-extra" style="font-size:0.82rem"></div>
+  <div class="result" id="t-result" aria-live="polite"></div>
+  <p class="muted" style="font-size:0.82rem;margin:12px 0 0">Why only some links fill in automatically: Airbnb doesn't let
+  other websites read its pages, so a link is matched against the 4,368 Boston listings in the September 2026 Inside Airbnb
+  data. Newer listings have to be entered by hand. The price in the data is a quote for specific dates; replace it with the price you see.</p>
+</section>
 
 <h2>1. The problem</h2>
 <p>Someone booking a Boston Airbnb, or a host setting a price, has to ask: <em>is this price reasonable for what
@@ -219,8 +294,8 @@ hotel, and the data has no feature that captures luxury.</p>
   <li>Most of these groups have fewer than 25 test listings, so their exact error rates are rough.</li>
 </ul>
 <div class="callout"><strong>A real example: Hotel Ivy Boston Common.</strong> I checked a Downtown hotel listing found on
-Airbnb ("Hotel Ivy Boston Common, Double room"), which the model had never seen. The tool estimated a fair price of $264
-and flagged its $499 nightly price as 89% too high. But $499 is normal for a Boston hotel room: the 168 hotel-room
+Airbnb ("Hotel Ivy Boston Common, Double room"), which the model had never seen. The tool estimated a fair price of $234
+and flagged its $499 nightly price as 113% too high. But $499 is normal for a Boston hotel room: the 168 hotel-room
 listings in the data have a median price of $489, and the 15 in Downtown $525. The model under-prices hotels across the
 board, flagging 21% of the hotel rooms in the test set against about 12% of all listings. This listing also exposed a gap in the tool:
 it is listed as a "Private room" with the property type "Room in hotel", so the hotel warning (which checked only the room type)
@@ -245,9 +320,9 @@ whenever the property type is a hotel (<code>examples/hotel_ivy.json</code>, wit
   <li><strong>Filled in, with a warning:</strong> missing optional fields such as amenities and reviews get the same defaults used in
   training, and invalid optional values (e.g. a rating of 11 out of 5) are ignored.</li>
 </ul>
-<p>20 automated tests (<code>tests/test_flag_tool.py</code>) cover these cases. Example:</p>
+<p>21 automated tests (<code>tests/test_flag_tool.py</code>) cover these cases. Example:</p>
 <pre><code>$ python src/flag_tool.py examples/listing.json
-{ "price": 495.0, "fair_price": 158.86, "pct_above_fair": 211.6,
+{ "price": 495.0, "fair_price": 161.43, "pct_above_fair": 206.6,
   "flag_threshold_pct": 53.8, "flagged": true, "confidence": "normal", "warnings": [] }</code></pre>
 
 <h2>8. Limitations</h2>
@@ -283,6 +358,145 @@ python src/analyze.py     # failure analysis -> docs/data/results.js (this page'
 
 <div class="tip" id="tip"></div>
 <script src="data/results.js"></script>
+<script src="data/model.js"></script>
+<script src="data/lookup.js"></script>
+<script src="tool.js"></script>
+<script>
+(function () {
+  const tool = PriceTool.create(window.MODEL, window.LOOKUP);
+  const $ = id => document.getElementById(id);
+  const AMEN_LABEL = { wifi: "Wifi", kitchen: "Kitchen", air_conditioning: "Air conditioning", free_parking: "Free parking",
+    washer: "Washer", dryer: "Dryer", dishwasher: "Dishwasher", workspace: "Dedicated workspace", self_checkin: "Self check-in",
+    pool: "Pool", hot_tub: "Hot tub", gym: "Gym", patio_balcony: "Patio or balcony", pets_allowed: "Pets allowed", elevator: "Elevator" };
+  let extras = {};   // details from the dataset that the form doesn't show (location, host, other ratings, quote dates)
+
+  function options(sel, values, blank) {
+    if (blank) { const o = document.createElement("option"); o.value = ""; o.textContent = blank; sel.appendChild(o); }
+    values.forEach(v => { const o = document.createElement("option"); o.value = v; o.textContent = v; sel.appendChild(o); });
+  }
+  options($("f-nb"), MODEL.train_neighbourhoods, "Choose…");
+  options($("f-room"), PriceTool.ROOM_TYPES, "Choose…");
+  options($("f-prop"), MODEL.train_property_types, "Not sure");
+  Object.keys(MODEL.amenities).forEach(k => {
+    const l = document.createElement("label"), c = document.createElement("input");
+    c.type = "checkbox"; c.dataset.amen = k; l.append(c, document.createTextNode(AMEN_LABEL[k] || k)); $("f-amen").appendChild(l);
+  });
+
+  function status(msg, el) { (el || $("t-status")).textContent = msg; }
+  function num(id) { const v = $(id).value; return v === "" ? null : Number(v); }
+  function setVal(id, v) { $(id).value = v === undefined || v === null ? "" : v; }
+
+  function clearForm() {
+    $("t-form").reset(); extras = {}; status(""); status("", $("t-extra")); $("t-result").style.display = "none";
+  }
+
+  function fillFrom(id) {
+    const found = tool.lookup(id);
+    clearForm();
+    if (!found) {
+      status("This listing isn't in the September 2026 Boston data (it may be newer, or outside Boston). Fill in the details by hand.");
+      return;
+    }
+    const L = found.listing;
+    setVal("f-price", L.price); setVal("f-nb", L.neighbourhood); setVal("f-room", L.room_type);
+    setVal("f-prop", MODEL.train_property_types.includes(L.property_type) ? L.property_type : "");
+    setVal("f-guests", L.accommodates); setVal("f-bed", L.bedrooms);
+    const [nBath, shared] = tool.parseBathrooms(L.bathrooms_text);
+    setVal("f-bath", Number.isNaN(nBath) ? "" : nBath); $("f-shared").checked = !!shared;
+    setVal("f-rating", L.review_scores.rating); setVal("f-loc", L.review_scores.location); setVal("f-namen", L.n_amenities);
+    document.querySelectorAll("[data-amen]").forEach(c => { c.checked = !!L.amenity_flags[c.dataset.amen]; });
+    extras = {};
+    for (const k of ["latitude", "longitude", "beds", "minimum_nights", "host_listings_count", "host_years",
+                     "quote_month", "quote_nights", "instant_bookable", "host_is_superhost"]) if (k in L) extras[k] = L[k];
+    extras.other_reviews = Object.fromEntries(Object.entries(L.review_scores).filter(([k]) => k !== "rating" && k !== "location"));
+    if (L.property_type && !MODEL.train_property_types.includes(L.property_type)) extras.property_type = L.property_type;
+    let msg = `Found: “${found.name}”. `;
+    if (L.price === undefined) msg += "This listing has no price in the data: enter the price you see on Airbnb. ";
+    else msg += `Price in the data: $${Math.round(L.price)}${found.quote_checkin ? " (quote for check-in " + found.quote_checkin + ")" : ""}; replace it with the current price if it differs. `;
+    if (L.minimum_nights >= 28) msg += "Note: it requires stays of " + L.minimum_nights + "+ nights, which this model doesn't cover.";
+    status(msg);
+    status(`Also using ${Object.keys(extras).length - 1 + Object.keys(extras.other_reviews).length} more details from the listing data (exact location, host, other ratings, quote dates).`, $("t-extra"));
+    if (L.price !== undefined) check();
+  }
+
+  function readForm() {
+    const listing = {};
+    const price = num("f-price"); if (price !== null) listing.price = price;
+    if ($("f-nb").value) listing.neighbourhood = $("f-nb").value;
+    if ($("f-room").value) listing.room_type = $("f-room").value;
+    const guests = num("f-guests"); if (guests !== null) listing.accommodates = guests;
+    const bed = num("f-bed"); if (bed !== null) listing.bedrooms = bed;
+    const bath = num("f-bath");
+    if (bath !== null) listing.bathrooms_text = `${bath} ${$("f-shared").checked ? "shared " : ""}bath${bath === 1 ? "" : "s"}`;
+    for (const [k, v] of Object.entries(extras)) if (k !== "other_reviews") listing[k] = v;
+    if ($("f-prop").value) listing.property_type = $("f-prop").value;
+    const reviews = Object.assign({}, extras.other_reviews || {});
+    const r = num("f-rating"), loc = num("f-loc");
+    if (r !== null) reviews.rating = r; else delete reviews.rating;
+    if (loc !== null) reviews.location = loc; else delete reviews.location;
+    listing.review_scores = reviews;
+    listing.amenity_flags = {};
+    document.querySelectorAll("[data-amen]").forEach(c => { listing.amenity_flags[c.dataset.amen] = c.checked ? 1 : 0; });
+    const nAmen = num("f-namen"); if (nAmen !== null) listing.n_amenities = nAmen;
+    const din = $("f-in").value, dout = $("f-out").value;
+    if (din) {
+      listing.quote_month = Number(din.slice(5, 7));
+      if (dout) {
+        const nights = Math.round((Date.parse(dout) - Date.parse(din)) / 86400000);
+        if (nights > 0) listing.quote_nights = nights;
+      }
+    }
+    return listing;
+  }
+
+  function check() {
+    const box = $("t-result");
+    box.replaceChildren(); box.style.display = "block";
+    let r;
+    try { r = tool.flagListing(readForm()); }
+    catch (e) {
+      const v = document.createElement("div"); v.className = "verdict"; v.textContent = "Can't check this listing yet";
+      const ul = document.createElement("ul");
+      e.message.split("; ").forEach(m => { const li = document.createElement("li"); li.textContent = m; ul.appendChild(li); });
+      box.append(v, ul); return;
+    }
+    const v = document.createElement("div"); v.className = "verdict";
+    const pct = r.pct_above_fair;
+    v.textContent = r.flagged ? `Flagged: ${pct}% above the fair price` :
+      (pct >= 0 ? `Not flagged: ${pct}% above the fair price` : `Not flagged: ${Math.abs(pct)}% below the fair price`);
+    const b = document.createElement("span"); b.className = "badge";
+    b.textContent = r.confidence === "low" ? "low confidence" : "normal confidence";
+    v.appendChild(b);
+    const nums = document.createElement("div"); nums.className = "nums";
+    [["Listed price", "$" + Math.round(r.price)], ["Fair price (model)", "$" + Math.round(r.fair_price)],
+     ["Flag above", "$" + Math.round(r.fair_price * (1 + r.flag_threshold_pct / 100)) + " (+" + Math.round(r.flag_threshold_pct) + "%)"]]
+      .forEach(([k, val]) => { const d = document.createElement("div"), sp = document.createElement("span"), bb = document.createElement("b");
+        sp.textContent = k; bb.textContent = val; d.append(sp, bb); nums.appendChild(d); });
+    box.append(v, nums);
+    if (r.warnings.length) {
+      const ul = document.createElement("ul");
+      r.warnings.forEach(w => { const li = document.createElement("li"); li.textContent = w; ul.appendChild(li); });
+      box.appendChild(ul);
+    }
+  }
+
+  $("t-fill").addEventListener("click", () => {
+    const id = tool.extractId($("t-link").value);
+    if (!id) { clearForm(); status("That doesn't look like an Airbnb listing link (it should contain /rooms/ followed by a number)."); return; }
+    fillFrom(id);
+  });
+  $("t-link").addEventListener("keydown", e => { if (e.key === "Enter") $("t-fill").click(); });
+  document.querySelectorAll(".chips button").forEach(btn => btn.addEventListener("click", () => {
+    $("t-link").value = "https://www.airbnb.com/rooms/" + btn.dataset.id; fillFrom(btn.dataset.id);
+  }));
+  $("t-form").addEventListener("submit", e => { e.preventDefault(); check(); });
+  $("t-clear").addEventListener("click", () => { $("t-link").value = ""; clearForm(); });
+
+  // Shareable: index.html#try=<listing id> opens the page with that listing filled in.
+  const m = location.hash.match(/^#try=(\d+)/);
+  if (m) { $("t-link").value = "https://www.airbnb.com/rooms/" + m[1]; fillFrom(m[1]); }
+})();
+</script>
 <script>
 (function () {
   const R = window.RESULTS;

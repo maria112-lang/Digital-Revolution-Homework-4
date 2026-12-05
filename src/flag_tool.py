@@ -135,11 +135,15 @@ def to_features(listing: dict, warnings: list) -> pd.DataFrame:
     else:
         warnings.append("no 'amenities' list given; amenity effects use typical values")
 
-    # Fill what is still missing with training medians (the Ridge pipeline did
-    # the same; LightGBM would handle NaN natively, this keeps the two aligned).
+    # Missing values must mean the same thing as in training. Features that were
+    # sometimes missing in training (beds, review scores = "no reviews yet") stay
+    # missing: LightGBM learned how to route them. Features that were never missing
+    # in training get the training median (LightGBM would otherwise read them as 0).
     for f in c["features"]:
-        if f not in ("neighbourhood", "room_type", "property_type") and pd.isna(row[f]):
+        if f not in ("neighbourhood", "room_type", "property_type") and pd.isna(row[f]) and train[f].notna().all():
             row[f] = float(train[f].median())
+    if pd.isna(row["review_rating"]) and not reviews:
+        warnings.append("no review scores given; treated as a listing with no reviews yet")
 
     # Out-of-range checks: the model is unreliable outside what it has seen.
     if listing["neighbourhood"] not in set(train.neighbourhood):
