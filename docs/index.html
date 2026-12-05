@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is this Airbnb overpriced? An ML price check for Boston listings</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #ffffff; --surface-2: #f6f6f4; --border: #e2e2de;
+    --text-primary: #191919; --text-secondary: #5c5c5c; --grid: #ececec;
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --neutral: #b4b4b4;
+    --accent: #1b64be;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-1: #191919; --surface-2: #222220; --border: #3a3a38;
+      --text-primary: #efefef; --text-secondary: #a8a8a8; --grid: #2e2e2e;
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --neutral: #5e5e5e;
+      --accent: #6aabf1;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-1); color: var(--text-primary);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { font-size: 2.2rem; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.45rem; margin: 56px 0 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+  h3 { font-size: 1.1rem; margin: 28px 0 8px; }
+  p, li { color: var(--text-primary); }
+  .lede { font-size: 1.15rem; color: var(--text-secondary); margin: 0 0 28px; }
+  .meta { font-size: 0.9rem; color: var(--text-secondary); }
+  a { color: var(--accent); }
+  .muted { color: var(--text-secondary); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 28px 0; }
+  .tile { background: var(--surface-2); border-radius: 10px; padding: 16px 18px; }
+  .tile b { display: block; font-size: 1.9rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .tile span { font-size: 0.88rem; color: var(--text-secondary); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; margin: 12px 0 8px;
+          font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; color: var(--text-secondary); font-size: 0.85rem; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  tr.best td { font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  figure { margin: 24px 0; }
+  figcaption { font-size: 0.9rem; color: var(--text-secondary); margin-top: 6px; }
+  .chart-title { font-weight: 600; margin-bottom: 2px; }
+  .chart-sub { font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.85rem; color: var(--text-secondary); margin: 4px 0 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .legend i.line { width: 16px; height: 2px; border-radius: 1px; vertical-align: 3px; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { fill: var(--text-secondary); font-size: 12px; font-family: inherit; }
+  svg .lbl { fill: var(--text-primary); font-weight: 600; }
+  details { margin-top: 4px; font-size: 0.9rem; }
+  summary { cursor: pointer; color: var(--accent); }
+  .tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+         border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.82rem;
+         line-height: 1.45; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; display: none; z-index: 10; }
+  .tip .t { font-weight: 600; margin-bottom: 2px; }
+  .tip .row { display: flex; justify-content: space-between; gap: 14px; }
+  .tip .row span:last-child { font-variant-numeric: tabular-nums; }
+  .callout { background: var(--surface-2); border-left: 3px solid var(--accent); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 18px 0; }
+  code { font-size: 0.88em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--surface-2); padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  footer { margin-top: 64px; font-size: 0.85rem; color: var(--text-secondary); border-top: 1px solid var(--border); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+
+<p class="meta">15.561 · HW 4 · AI-assisted machine learning project · December 2026</p>
+<h1>Is this Airbnb overpriced?</h1>
+<p class="lede">A machine-learning price check for Boston short-term rentals. It estimates a fair nightly price from a
+listing's features and flags listings priced well above it.</p>
+
+<div class="tiles">
+  <div class="tile"><b>2,329</b><span>Boston short-stay listings used (Inside Airbnb, Sept 2026)</span></div>
+  <div class="tile"><b>24.6%</b><span>typical price error of the ML model, vs 35.3% for the non-AI comps rule</span></div>
+  <div class="tile"><b>87%</b><span>of listings priced at double their fair price are caught</span></div>
+  <div class="tile"><b>25%</b><span>of listings only 20% overpriced are caught: small overpricing hides in normal price noise</span></div>
+</div>
+
+<h2>1. The problem</h2>
+<p>Someone booking a Boston Airbnb, or a host setting a price, has to ask: <em>is this price reasonable for what
+it is?</em> Answering means comparing against "similar" listings, but similarity has many dimensions:
+neighbourhood, exact location, size, private versus shared bathroom, property type, amenities and guest ratings.
+People can weigh two or three of these at once; they can't do it consistently across thousands of listings.</p>
+<p>The tool takes a listing's description (location, size, room type, amenities, reviews), predicts the
+<strong>fair nightly price</strong> a listing like that typically gets, and <strong>flags</strong> the listing
+when its actual price is far above that estimate.</p>
+
+<h3>Can this be done without AI?</h3>
+<p>Yes, and that's the baseline. A simple <strong>"comps" rule</strong> (the way an agent or a careful guest would do it) takes
+the median price of listings in the same neighbourhood with the same room type and number of bedrooms, and flags
+a listing far above that median. It's transparent, but it ignores everything else (shared bathrooms, property
+type, amenities, ratings, exact location), and it breaks down when a neighbourhood has only a few comparable listings.
+Machine learning helps because it <em>learns</em> how much each factor matters, and how the factors interact, from the data,
+instead of relying on a hand-picked set of three. Section 5 tests whether that actually produces better flags.</p>
+
+<h2>2. Data</h2>
+<p><strong>Source:</strong> <a href="https://insideairbnb.com/get-the-data/">Inside Airbnb</a>, Boston, scraped
+19 September 2026 (<code>listings.csv.gz</code>, licensed CC BY 4.0). Each row is a public Airbnb listing with
+90 columns: price, location, size, amenities, reviews and host details. An earlier snapshot (15 June 2026) was also
+downloaded and examined (see Limitations).</p>
+<div class="table-wrap"><table>
+  <tr><th>Step</th><th class="n">Listings</th><th>Why</th></tr>
+  <tr><td>All Boston listings</td><td class="n">4,368</td><td></td></tr>
+  <tr><td>With a price</td><td class="n">3,486</td><td>20% have no price in the scrape (unavailable or delisted), so they can't be used for training or testing.</td></tr>
+  <tr><td>Short stays only (minimum nights &lt; 28)</td><td class="n">2,329</td><td>For monthly stays the nightly price ignores Airbnb's monthly discounts, so it means something different. Those listings are also
+     fewer, more often missing reviews, and dominated by a few corporate furnished-apartment operators.</td></tr>
+</table></div>
+<p><strong>Target:</strong> the quoted nightly price, modelled as log(price). The median is $310, but prices range from $50 to $4,815,
+and the log keeps a few extreme listings from dominating training. Error is still reported in dollars and percent.</p>
+<p><strong>Features (40):</strong> neighbourhood, latitude/longitude, room and property type, guests, bedrooms,
+beds, bathrooms (parsed from text like "1.5 shared baths") and whether they're shared, the dates of the price quote,
+six review scores (accuracy, cleanliness, check-in, communication, location, overall), whether the listing has reviews,
+the number of amenities plus 15 key amenities (AC, parking, washer, pool…), and host attributes.</p>
+<div class="callout"><strong>A deliberate exclusion.</strong> Availability, number of reviews, occupancy, revenue and
+the "value for money" rating are <em>left out</em>, even though they would improve price prediction. They are
+<em>consequences</em> of the price: an overpriced listing books less and gets lower value ratings. A model that saw them would learn
+"rarely booked → must be expensive" and would rate exactly the listings we want to catch as fairly priced.</div>
+
+<h2>3. Approach and model choice</h2>
+<p><strong>Input:</strong> one listing's attributes. <strong>Output:</strong> a fair-price estimate, the percentage
+above or below it, and a flag when the listing is more than 54% above its fair price (the threshold is explained in section 4).</p>
+<div class="table-wrap"><table>
+  <tr><th>Approach</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr>
+  <tr><td><strong>Comps rule</strong> (non-AI baseline)</td><td>Median price of training listings with the same neighbourhood, room type and bedrooms. Falls back to broader groups when there are fewer than 3 matches.</td><td>Transparent, no training, easy to explain to a host</td><td>Uses only 3 attributes; groups are small and noisy</td></tr>
+  <tr><td><strong>Ridge regression</strong></td><td>Linear model on all features with a penalty against overfitting; categories one-hot encoded.</td><td>Interpretable coefficients; extrapolates smoothly to large homes</td><td>Can't capture interactions (e.g. a shared bathroom matters more in Back Bay)</td></tr>
+  <tr class="best"><td><strong>LightGBM</strong> (chosen)</td><td>Gradient-boosted decision trees; settings tuned by 5-fold cross-validation on the training set.</td><td>Learns interactions and non-linear effects; handles missing values; most accurate</td><td>Less transparent; can't predict beyond the price range seen in training (under-predicts very large homes)</td></tr>
+</table></div>
+<p><strong>Why LightGBM over Ridge?</strong> It has the lowest price error (median error $61 vs $70) and catches
+the most overpriced listings (87% vs 74% at double the fair price). Ridge ranks overpriced listings about as well and
+raises fewer false alarms, but for a tool that <em>flags listings for a human to review</em>, missing an overpriced listing costs
+more than an extra false alarm. Ridge stays on this page as the comparison. Larger options, such as neural networks or text
+embeddings of the description, were not used: with ~1,900 training listings they would likely overfit, and they're harder to check.</p>
+
+<h2>4. How it was evaluated</h2>
+<ul>
+  <li><strong>Data the model never saw.</strong> 20% of <em>hosts</em> (162 hosts, 472 listings) were set aside before any
+  modelling. Splitting by host, not by listing, matters: one host runs 85 near-identical units. With a random split,
+  the model would partly memorise that host's prices and look better than it is.</li>
+  <li><strong>All tuning was done inside the training set</strong> (5-fold cross-validation grouped by host). The test
+  set was used once, for the final numbers below.</li>
+  <li><strong>Price accuracy:</strong> mean and median absolute error in dollars, mean absolute percentage error (MAPE)
+  and R² on log price.</li>
+  <li><strong>Flagging quality.</strong> No dataset says which listings are "truly" overpriced, so the test creates
+  that label: in the test set, a random 20% of listings have their price raised by a known factor (+20%, +50%, +100% or +200%),
+  and each method is checked on whether it singles them out. This was repeated 50 times with different random picks.
+  The measures:
+    <ul>
+      <li><strong>PR-AUC</strong>: how well a method ranks the inflated listings above the others, regardless of threshold. Random guessing scores 0.20.</li>
+      <li><strong>Recall</strong>: the share of inflated listings caught.</li>
+      <li><strong>Precision</strong>: the share of flags that were correct.</li>
+    </ul></li>
+  <li><strong>Flag threshold</strong>: chosen on the training set (out-of-fold predictions) so that only about 10% of ordinary
+  listings get flagged. That works out to +54% for LightGBM, +66% for Ridge and +82% for the comps rule. Each method gets its own
+  threshold because a less accurate method needs a wider margin to keep false alarms at the same level.</li>
+</ul>
+
+<h2>5. Results</h2>
+<h3>Price accuracy (held-out test set, 472 listings)</h3>
+<div class="table-wrap"><table id="tbl-price"></table></div>
+<p class="muted">Test errors are higher than in cross-validation (LightGBM CV error $103 vs test $128): the randomly chosen test
+hosts happen to run pricier listings (median $345 vs $299), and expensive listings have larger dollar errors.</p>
+
+<figure>
+  <div class="chart-title">How well each method singles out overpriced listings</div>
+  <div class="chart-sub">PR-AUC on the test set by how much prices were inflated. Higher is better; dashed line = random guessing (0.20).</div>
+  <div class="legend" id="leg-prauc"></div>
+  <div id="chart-prauc"></div>
+  <details><summary>Show as table</summary><div class="table-wrap"><table id="tbl-flag"></table></div></details>
+  <figcaption>Mean of 50 random injections; each injects 94 of 472 test listings. Precision and recall use each method's training-set threshold.</figcaption>
+</figure>
+
+<h3>Does the AI beat the non-AI approach?</h3>
+<p><strong>Yes, at every level of overpricing.</strong> LightGBM cuts the comps rule's typical price error by about 30% (MAPE 24.6% vs 35.3%)
+and explains twice as much of the price variation (R² 0.65 vs 0.33). For flagging, at +50% overpricing it ranks inflated listings much better
+(PR-AUC 0.49 vs 0.39) and catches 52% of them versus 35%, while both flag about 12% of ordinary listings. At +100%, it catches 87% versus 63%.</p>
+<p><strong>But detection is only reliable for large overpricing.</strong> At +20%, every method is barely above random
+(PR-AUC ≈ 0.3). The model's typical error is about 25%, so a listing that's 20% overpriced looks like normal variation.
+In practice the tool can catch <em>gross</em> overpricing (roughly +50% and up), not fine-tune a price.</p>
+
+<figure>
+  <div class="chart-title">Actual price vs the model's fair-price estimate</div>
+  <div class="chart-sub">Each dot is a test listing (log scales). Above the dashed line = flagged (more than 54% above fair). Hover for details.</div>
+  <div class="legend" id="leg-scatter"></div>
+  <div id="chart-scatter"></div>
+  <figcaption>LightGBM flags 58 of the 472 real test listings (12%).</figcaption>
+</figure>
+
+<h3>The most overpriced test listings, according to the tool</h3>
+<div class="table-wrap"><table id="tbl-flagged"></table></div>
+<p>Looking at these flags one by one shows the tool's strengths and weaknesses. The South Boston private rooms near
+the T at about $490 a night (fair estimate about $160) look like genuine overpricing. The top flag, a 4-bedroom Back Bay brownstone at $4,250 a night, may be too, or it may
+be priced for a specific event. But the 10- and 12-bedroom Dorchester houses are flagged mostly because the model hasn't seen
+homes that large. The Newbury Boston is a luxury
+hotel, and the data has no feature that captures luxury.</p>
+
+<h2>6. Where it fails</h2>
+<figure>
+  <div class="chart-title">Price error by type of listing</div>
+  <div class="chart-sub">Mean absolute percentage error on the test set (lower is better). n = number of test listings.</div>
+  <div class="legend" id="leg-err"></div>
+  <div id="chart-err"></div>
+  <details><summary>Show as table</summary><div class="table-wrap"><table id="tbl-err"></table></div></details>
+</figure>
+<ul>
+  <li><strong>Large homes (5+ bedrooms):</strong> LightGBM's error is 42%, <em>worse</em> than Ridge's 31%. Tree models
+  can't predict beyond the price range they've seen, so very large homes are under-priced and wrongly flagged. The tool warns when a
+  listing is larger than 99% of the training data.</li>
+  <li><strong>Hotel rooms and luxury listings:</strong> 47% error for hotel rooms and 48% for listings above $1,000 a night.
+  The data has no measure of finish quality, views or brand.</li>
+  <li><strong>Neighbourhoods:</strong> errors range from 13% (Charlestown) to 31% (Back Bay, Roslindale).</li>
+  <li>Most of these groups have fewer than 25 test listings, so their exact error rates are rough.</li>
+</ul>
+<figure>
+  <div class="chart-title">What the model relies on</div>
+  <div class="chart-sub">Share of LightGBM's total split gain, top 12 features.</div>
+  <div id="chart-imp"></div>
+  <figcaption>Property type, shared versus private bathroom and number of bathrooms matter most. The comps rule ignores all three.</figcaption>
+</figure>
+
+<h2>7. Handling errors and unexpected inputs</h2>
+<p>The tool (<code>src/flag_tool.py</code>) checks inputs before scoring:</p>
+<ul>
+  <li><strong>Rejected, with every problem listed at once:</strong> missing required fields, non-numbers (including
+  NaN and true/false), negative or implausible prices, impossible guest/bedroom counts, unknown room types, unreadable
+  bathroom text, and minimum stays of 28+ nights (outside the model's scope).</li>
+  <li><strong>Scored, but with low confidence and a warning:</strong> homes larger than 99% of the training data, coordinates
+  outside Boston, hotel or shared rooms, and neighbourhoods or property types the model hasn't seen.</li>
+  <li><strong>Filled in, with a warning:</strong> missing optional fields such as amenities and reviews get the same defaults used in
+  training, and invalid optional values (e.g. a rating of 11 out of 5) are ignored.</li>
+</ul>
+<p>19 automated tests (<code>tests/test_flag_tool.py</code>) cover these cases. Example:</p>
+<pre><code>$ python src/flag_tool.py examples/listing.json
+{ "price": 495.0, "fair_price": 158.86, "pct_above_fair": 211.6,
+  "flag_threshold_pct": 53.8, "flagged": true, "confidence": "normal", "warnings": [] }</code></pre>
+
+<h2>8. Limitations</h2>
+<ul>
+  <li><strong>The evaluation label is synthetic.</strong> Injected overpricing tests whether the tool notices a price that's
+  out of line with the listing's features. It can't tell us whether real flagged listings are overpriced "in the guest's eyes".
+  Some ordinary test listings are probably overpriced already, which makes measured precision look somewhat worse than it is.</li>
+  <li><strong>Price changes over time were not a usable label.</strong> Between the June and September snapshots, 48% of the
+  3,028 listings in both snapshots dropped their price by 10% or more, and 24% raised it. That reflects seasonal and
+  dynamic pricing, not hosts correcting overpriced listings, so it was not used as ground truth.</li>
+  <li><strong>The price is a quote for specific dates</strong> (often October to January). The quote's month and stay length are features,
+  but the same listing can cost very different amounts on different nights.</li>
+  <li><strong>"Fair" means typical for the market, not justified.</strong> If many similar listings are overpriced, the model learns
+  that level as normal.</li>
+  <li><strong>Missing information:</strong> photos, description text, renovation quality and views aren't used, which explains much of the
+  remaining ~25% error. Text and photo features are the natural next step.</li>
+  <li><strong>Scope:</strong> one city, one snapshot, short stays only. The model should be retrained before use elsewhere or later.</li>
+</ul>
+
+<h2>9. Reproduce it</h2>
+<p>All code, the downloaded data and step-by-step instructions are in the
+<a href="https://github.com/maria112-lang/Digital-Revolution-Homework-4">GitHub repository</a>. Four scripts regenerate every number and chart on this page:</p>
+<pre><code>python src/prepare.py     # clean data
+python src/train.py       # split, tune, train, price metrics
+python src/flag_eval.py   # thresholds + injected-overpricing evaluation
+python src/analyze.py     # failure analysis -> docs/data/results.js (this page's data)</code></pre>
+
+<footer>
+  Data: <a href="https://insideairbnb.com/">Inside Airbnb</a>, Boston, 19 Sept 2026, CC BY 4.0. Built with the help of
+  Claude Code (an AI coding agent) for MIT 15.561. This is not affiliated with Airbnb.
+</footer>
+</main>
+
+<div class="tip" id="tip"></div>
+<script src="data/results.js"></script>
+<script>
+(function () {
+  const R = window.RESULTS;
+  const NS = "http://www.w3.org/2000/svg";
+  const NAMES = { lightgbm: "LightGBM", ridge: "Ridge regression", comps_baseline: "Comps rule (non-AI)" };
+  const COLOR = { lightgbm: "var(--series-1)", ridge: "var(--series-2)", comps_baseline: "var(--series-3)" };
+  const ORDER = ["lightgbm", "ridge", "comps_baseline"];
+  const fmt$ = v => "$" + Math.round(v).toLocaleString("en-US");
+  const fmtPct = v => (v * 100).toFixed(0) + "%";
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function text(parent, x, y, str, attrs) {
+    const t = el("text", Object.assign({ x, y }, attrs || {}), parent);
+    t.textContent = str;
+    return t;
+  }
+  function cell(tr, str, cls, tag) {
+    const td = document.createElement(tag || "td");
+    td.textContent = str;
+    if (cls) td.className = cls;
+    tr.appendChild(td);
+    return td;
+  }
+  function table(id, headers, rows, numericFrom) {
+    const t = document.getElementById(id);
+    const h = document.createElement("tr");
+    headers.forEach((s, i) => cell(h, s, i >= numericFrom ? "n" : "", "th"));
+    t.appendChild(h);
+    rows.forEach(r => {
+      const tr = document.createElement("tr");
+      if (r.best) tr.className = "best";
+      r.cells.forEach((s, i) => cell(tr, s, i >= numericFrom ? "n" : ""));
+      t.appendChild(tr);
+    });
+  }
+  function legend(id, items) {
+    const box = document.getElementById(id);
+    items.forEach(it => {
+      const s = document.createElement("span");
+      const i = document.createElement("i");
+      if (it.line) i.className = "line";
+      i.style.background = it.color;
+      if (it.dashed) { i.style.background = "none"; i.style.borderTop = "2px dashed " + it.color; i.style.height = "0"; }
+      s.appendChild(i);
+      s.appendChild(document.createTextNode(it.label));
+      box.appendChild(s);
+    });
+  }
+
+  // ---- tooltip
+  const tip = document.getElementById("tip");
+  function showTip(evt, title, rows) {
+    tip.replaceChildren();
+    const t = document.createElement("div"); t.className = "t"; t.textContent = title; tip.appendChild(t);
+    rows.forEach(([k, v]) => {
+      const r = document.createElement("div"); r.className = "row";
+      const a = document.createElement("span"); a.textContent = k;
+      const b = document.createElement("span"); b.textContent = v;
+      r.append(a, b); tip.appendChild(r);
+    });
+    tip.style.display = "block";
+    const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = evt.clientX + pad, y = evt.clientY + pad;
+    if (x + w > window.innerWidth - 8) x = evt.clientX - w - pad;
+    if (y + h > window.innerHeight - 8) y = evt.clientY - h - pad;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+
+  // ---- price metrics table
+  table("tbl-price", ["Method", "Mean error", "Median error", "MAPE", "R² (log)"],
+    ORDER.map(m => {
+      const s = R.price_metrics[m];
+      return { best: m === "lightgbm", cells: [NAMES[m], fmt$(s.MAE_dollars), fmt$(s.MedAE_dollars), s.MAPE_pct + "%", s.R2_log_price.toFixed(2)] };
+    }), 1);
+
+  // ---- PR-AUC line chart
+  (function () {
+    const factors = [...new Set(R.flag_summary.map(r => r.factor))];
+    const get = (m, f) => R.flag_summary.find(r => r.model === m && r.factor === f);
+    const W = 800, H = 330, L = 48, Rt = 150, T = 12, B = 40;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+      "aria-label": "Line chart of PR-AUC by inflation level for three methods" }, document.getElementById("chart-prauc"));
+    const x = i => L + i * (W - L - Rt) / (factors.length - 1);
+    const y = v => T + (1 - v) * (H - T - B);
+    for (let v = 0; v <= 1.001; v += 0.2) {
+      el("line", { x1: L, x2: W - Rt, y1: y(v), y2: y(v), stroke: "var(--grid)" }, svg);
+      text(svg, L - 8, y(v) + 4, v.toFixed(1), { "text-anchor": "end" });
+    }
+    factors.forEach((f, i) => text(svg, x(i), H - B + 20, "+" + Math.round((f - 1) * 100) + "%", { "text-anchor": "middle" }));
+    text(svg, (L + W - Rt) / 2, H - 4, "price inflation applied to 20% of test listings", { "text-anchor": "middle" });
+    el("line", { x1: L, x2: W - Rt, y1: y(0.2), y2: y(0.2), stroke: "var(--text-secondary)", "stroke-dasharray": "4 4" }, svg);
+    text(svg, W - Rt + 8, y(0.2) + 4, "random (0.20)");
+    const ends = [];
+    ORDER.forEach(m => {
+      const pts = factors.map((f, i) => [x(i), y(get(m, f).PR_AUC_mean)]);
+      el("polyline", { points: pts.map(p => p.join(",")).join(" "), fill: "none", stroke: COLOR[m], "stroke-width": 2 }, svg);
+      pts.forEach(p => el("circle", { cx: p[0], cy: p[1], r: 4.5, fill: COLOR[m], stroke: "var(--surface-1)", "stroke-width": 2 }, svg));
+      ends.push({ m, y: pts[pts.length - 1][1] });
+    });
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+    ends.forEach(e => text(svg, W - Rt + 10, e.y + 4, NAMES[e.m], { class: "lbl" }));
+    const cross = el("line", { y1: T, y2: H - B, stroke: "var(--text-secondary)", "stroke-width": 1, opacity: 0 }, svg);
+    const hit = el("rect", { x: L - 20, y: T, width: W - Rt - L + 40, height: H - T - B, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", evt => {
+      const pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      let i = Math.round((p.x - L) / ((W - L - Rt) / (factors.length - 1)));
+      i = Math.max(0, Math.min(factors.length - 1, i));
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("opacity", 0.5);
+      showTip(evt, "Prices inflated +" + Math.round((factors[i] - 1) * 100) + "%",
+        ORDER.map(m => { const r = get(m, factors[i]);
+          return [NAMES[m], `PR-AUC ${r.PR_AUC_mean.toFixed(2)} · caught ${fmtPct(r.recall_mean)}`]; }));
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); hideTip(); });
+    legend("leg-prauc", ORDER.map(m => ({ label: NAMES[m], color: COLOR[m], line: true })));
+    table("tbl-flag", ["Inflation", "Method", "PR-AUC", "ROC-AUC", "Precision", "Recall", "False-flag rate"],
+      factors.flatMap(f => ORDER.map(m => { const r = get(m, f);
+        return { cells: ["+" + Math.round((f - 1) * 100) + "%", NAMES[m], r.PR_AUC_mean.toFixed(3), r.ROC_AUC_mean.toFixed(3),
+          fmtPct(r.precision_mean), fmtPct(r.recall_mean), fmtPct(r.false_flag_rate_mean)] }; })), 2);
+  })();
+
+  // ---- scatter: actual vs fair price
+  (function () {
+    const W = 800, H = 480, L = 60, Rt = 20, T = 12, B = 44;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+      "aria-label": "Scatter plot of actual price against estimated fair price for test listings" }, document.getElementById("chart-scatter"));
+    const lo = Math.log(40), hi = Math.log(6000);
+    const x = v => L + (Math.log(v) - lo) / (hi - lo) * (W - L - Rt);
+    const y = v => H - B - (Math.log(v) - lo) / (hi - lo) * (H - T - B);
+    [50, 100, 200, 500, 1000, 2000, 5000].forEach(v => {
+      el("line", { x1: x(v), x2: x(v), y1: T, y2: H - B, stroke: "var(--grid)" }, svg);
+      el("line", { x1: L, x2: W - Rt, y1: y(v), y2: y(v), stroke: "var(--grid)" }, svg);
+      text(svg, x(v), H - B + 18, fmt$(v), { "text-anchor": "middle" });
+      text(svg, L - 8, y(v) + 4, fmt$(v), { "text-anchor": "end" });
+    });
+    text(svg, (L + W) / 2, H - 6, "fair price estimated by LightGBM", { "text-anchor": "middle" });
+    text(svg, 14, (T + H - B) / 2, "actual price", { "text-anchor": "middle", transform: `rotate(-90 14 ${(T + H - B) / 2})` });
+    const k = 1 + R.thresholds_pct.lightgbm / 100;
+    el("line", { x1: x(40), y1: y(40), x2: x(6000), y2: y(6000), stroke: "var(--text-secondary)", "stroke-width": 1 }, svg);
+    el("line", { x1: x(40), y1: y(40 * k), x2: x(6000 / k), y2: y(6000), stroke: "var(--series-1)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg);
+    text(svg, x(2600), y(2600) + 16, "price = fair");
+    text(svg, x(90) + 8, y(90 * k) - 8, "flag line (+" + R.thresholds_pct.lightgbm + "%)", { "text-anchor": "end" });
+    const pts = R.scatter.slice().sort((a, b) => a.flagged - b.flagged);
+    pts.forEach(d => {
+      const c = el("circle", { cx: x(Math.max(41, d.fair)), cy: y(Math.min(5900, Math.max(41, d.price))), r: 4,
+        fill: d.flagged ? "var(--series-1)" : "var(--neutral)", stroke: "var(--surface-1)", "stroke-width": 1.2,
+        opacity: d.flagged ? 1 : 0.75 }, svg);
+      c.addEventListener("mousemove", evt => {
+        c.setAttribute("r", 6.5);
+        showTip(evt, d.name || "(no name)", [["Neighbourhood", d.neighbourhood], ["Type", `${d.room_type}, ${d.bedrooms} BR`],
+          ["Actual", fmt$(d.price)], ["Fair estimate", fmt$(d.fair)],
+          ["vs fair", (d.price / d.fair - 1 >= 0 ? "+" : "") + Math.round((d.price / d.fair - 1) * 100) + "%"]]);
+      });
+      c.addEventListener("mouseleave", () => { c.setAttribute("r", 4); hideTip(); });
+    });
+    legend("leg-scatter", [{ label: "Flagged as overpriced", color: "var(--series-1)" }, { label: "Not flagged", color: "var(--neutral)" }]);
+  })();
+
+  // ---- flagged listings table
+  table("tbl-flagged", ["Listing", "Neighbourhood", "Type", "Price", "Fair estimate", "Above fair"],
+    R.flagged_top.map(d => ({ cells: [d.name, d.neighbourhood, `${d.room_type.replace("/apt", "")}, ${d.bedrooms} BR`, fmt$(d.price), fmt$(d.fair_price), "+" + d.pct_above_fair + "%"] })), 3);
+
+  // ---- error breakdown grouped bars
+  (function () {
+    const rows = R.error_breakdown.filter(r => r.dimension !== "Neighbourhood" && r.n >= 5);
+    const series = [["lightgbm", "lightgbm_MAPE"], ["ridge", "ridge_MAPE"], ["comps_baseline", "comps_MAPE"]];
+    const barH = 7, gap = 2, groupGap = 14, L = 190, Rt = 40, W = 800;
+    let yPos = 8, lastDim = null;
+    const layout = rows.map(r => {
+      if (r.dimension !== lastDim) { yPos += lastDim ? 22 : 14; lastDim = r.dimension; r._head = true; }
+      const top = yPos; yPos += series.length * (barH + gap) + groupGap; return Object.assign({ top }, r);
+    });
+    const H = yPos + 24;
+    const max = 80;
+    const x = v => L + v / max * (W - L - Rt);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+      "aria-label": "Grouped bar chart of percentage error by listing group for three methods" }, document.getElementById("chart-err"));
+    [0, 20, 40, 60, 80].forEach(v => {
+      el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22, stroke: "var(--grid)" }, svg);
+      text(svg, x(v), H - 6, v + "%", { "text-anchor": "middle" });
+    });
+    layout.forEach(r => {
+      if (r._head) text(svg, 0, r.top - 6, r.dimension, { class: "lbl" });
+      text(svg, L - 10, r.top + 15, `${r.group}  (n=${r.n})`, { "text-anchor": "end" });
+      series.forEach(([m, key], i) => {
+        const yy = r.top + i * (barH + gap);
+        const w = Math.max(2, x(r[key]) - L);
+        const bar = el("rect", { x: L, y: yy, width: w, height: barH, rx: 3, fill: COLOR[m] }, svg);
+        if (m === "lightgbm") text(svg, L + w + 6, yy + 7, r[key].toFixed(0) + "%", { class: "lbl", "font-size": 11 });
+        const hit = el("rect", { x: L, y: yy - 1, width: W - L - Rt, height: barH + 2, fill: "transparent" }, svg);
+        hit.addEventListener("mousemove", evt => showTip(evt, `${r.dimension}: ${r.group}`,
+          series.map(([mm, kk]) => [NAMES[mm], r[kk].toFixed(1) + "%"]).concat([["Test listings", String(r.n)], ["Median price", fmt$(r.median_price)]])));
+        hit.addEventListener("mouseleave", hideTip);
+      });
+    });
+    legend("leg-err", ORDER.map(m => ({ label: NAMES[m], color: COLOR[m] })));
+    table("tbl-err", ["Dimension", "Group", "n", "LightGBM", "Ridge", "Comps", "Median price"],
+      R.error_breakdown.map(r => ({ cells: [r.dimension, r.group, r.n, r.lightgbm_MAPE + "%", r.ridge_MAPE + "%", r.comps_MAPE + "%", fmt$(r.median_price)] })), 2);
+  })();
+
+  // ---- feature importance
+  (function () {
+    const LABEL = { property_type: "Property type", bath_shared: "Shared bathroom", bathrooms: "Bathrooms",
+      neighbourhood: "Neighbourhood", accommodates: "Guests", latitude: "Latitude", longitude: "Longitude",
+      review_location: "Location rating", bedrooms: "Bedrooms", host_listings_count: "Host's # of listings",
+      n_amenities: "# of amenities", room_type: "Room type", quote_nights: "Quote: nights", quote_month: "Quote: month",
+      beds: "Beds", host_years: "Host years", review_rating: "Overall rating", review_cleanliness: "Cleanliness rating",
+      minimum_nights: "Minimum nights", review_accuracy: "Accuracy rating" };
+    const d = R.importance, rowH = 22, L = 170, Rt = 50, W = 800, H = d.length * rowH + 8;
+    const max = Math.max(...d.map(r => r.gain_pct));
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Bar chart of LightGBM feature importance" },
+      document.getElementById("chart-imp"));
+    d.forEach((r, i) => {
+      const yy = i * rowH + 4, w = Math.max(2, r.gain_pct / max * (W - L - Rt));
+      text(svg, L - 10, yy + 12, LABEL[r.feature] || r.feature, { "text-anchor": "end" });
+      el("rect", { x: L, y: yy + 3, width: w, height: 12, rx: 4, fill: "var(--series-1)" }, svg);
+      text(svg, L + w + 6, yy + 13, r.gain_pct.toFixed(1) + "%", { class: "lbl", "font-size": 11 });
+    });
+  })();
+})();
+</script>
+</body>
+</html>

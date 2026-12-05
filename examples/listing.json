@@ -1,0 +1,13 @@
+{
+  "price": 495,
+  "neighbourhood": "South Boston",
+  "room_type": "Private room",
+  "property_type": "Private room in rental unit",
+  "accommodates": 2,
+  "bedrooms": 1,
+  "bathrooms_text": "1 shared bath",
+  "latitude": 42.335,
+  "longitude": -71.05,
+  "amenities": ["Wifi", "Kitchen", "Air conditioning", "Self check-in"],
+  "review_scores": {"rating": 4.7, "location": 4.8}
+}

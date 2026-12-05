@@ -1,0 +1,35 @@
+{
+  "test": {
+    "comps_baseline": {
+      "MAE_dollars": 166.62,
+      "MedAE_dollars": 85.56,
+      "MAPE_pct": 35.3,
+      "R2_log_price": 0.328
+    },
+    "ridge": {
+      "MAE_dollars": 130.66,
+      "MedAE_dollars": 69.99,
+      "MAPE_pct": 27.5,
+      "R2_log_price": 0.633
+    },
+    "lightgbm": {
+      "MAE_dollars": 128.02,
+      "MedAE_dollars": 60.99,
+      "MAPE_pct": 24.6,
+      "R2_log_price": 0.652
+    }
+  },
+  "cv_mae_train": {
+    "comps_baseline": 139.26,
+    "ridge": 116.52,
+    "lightgbm": 102.51
+  },
+  "n_train": 1857,
+  "n_test": 472,
+  "lightgbm_params": {
+    "num_leaves": 7,
+    "min_child_samples": 10,
+    "learning_rate": 0.03,
+    "n_estimators": 600
+  }
+}
